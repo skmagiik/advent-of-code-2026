@@ -1,6 +1,16 @@
 const std = @import("std");
 const Io = std.Io;
 
+pub fn readLines(file_path: []const u8, arena: std.mem.Allocator, io: std.Io) ![]u8 {
+    var input_file = try std.Io.Dir.cwd().openFile(io, file_path, .{ .mode = .read_only });
+    defer input_file.close(io);
+
+    var input_read_buf: [1024]u8 = undefined;
+    var input_reader = input_file.reader(io, &input_read_buf);
+    const reader = &input_reader.interface;
+    return reader.readAllocAll(arena, 1024);
+}
+
 pub fn readLinesAsInt(file_path: []const u8, int_type: type, list: *std.ArrayList(int_type), alloc: std.mem.Allocator, io: std.Io) !void {
     var input_file = try std.Io.Dir.cwd().openFile(io, file_path, .{ .mode = .read_only });
     defer input_file.close(io);
