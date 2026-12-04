@@ -3,117 +3,72 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const io = b.graph.io;
 
-    const aoc_mod = b.addModule("aoc", .{
+    // Ensure build.zig re-scans src/ when new files are added
+    b.graph.poisonCache();
+
+    const aoc_mod = b.createModule(.{
         .root_source_file = b.path("src/aoc.zig"),
         .target = target,
+        .optimize = optimize,
     });
 
-    const day_1a_exe = b.addExecutable(.{
-        .name = "day_1a",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/1a.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "aoc", .module = aoc_mod },
-            },
-        }),
-    });
+    const test_step = b.step("test", "Run all day tests");
 
-    const day_1b_exe = b.addExecutable(.{
-        .name = "day_1b",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/1b.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "aoc", .module = aoc_mod },
-            },
-        }),
-    });
+    var src_dir = std.Io.Dir.cwd().openDir(io, "src", .{ .iterate = true }) catch @panic("missing src/");
+    defer src_dir.close(io);
 
-    const day_2a_exe = b.addExecutable(.{
-        .name = "day_2a",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/2a.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "aoc", .module = aoc_mod },
-            },
-        }),
-    });
+    var imports: std.ArrayList(u8) = .empty;
+    defer imports.deinit(b.allocator);
 
-    const day_2b_exe = b.addExecutable(.{
-        .name = "day_2b",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/2b.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "aoc", .module = aoc_mod },
-            },
-        }),
-    });
+    var it = src_dir.iterate();
+    while (it.next(io) catch @panic("dir iter error")) |entry| {
+        if (entry.kind != .file) continue;
+        if (isDayFile(entry.name)) {
+            const stem = entry.name[0 .. entry.name.len - 4]; // e.g. "1a"
 
-    b.installArtifact(day_1a_exe);
-    b.installArtifact(day_1b_exe);
-    b.installArtifact(day_2a_exe);
-    b.installArtifact(day_2b_exe);
+            // Create a dedicated module for this day file with `@import("aoc")` attached
+            const day_mod = b.createModule(.{
+                .root_source_file = b.path(b.allocator.print("src/{s}", .{entry.name}) catch @panic("OOM")),
+                .target = target,
+                .optimize = optimize,
+            });
+            day_mod.addImport("aoc", aoc_mod);
 
-    const day1a_step = b.step("run-1a", "Run day 1 a solution");
-    const day1b_step = b.step("run-1b", "Run day 1 b solution");
-    const day2a_step = b.step("run-2a", "Run day 2 a solution");
-    const day2b_step = b.step("run-2b", "Run day 2 b solution");
+            // 1. Run tests directly from each file
+            const day_tests = b.addTest(.{
+                .name = stem,
+                .root_module = day_mod,
+            });
+            const run_day_tests = b.addRunArtifact(day_tests);
+            test_step.dependOn(&run_day_tests.step);
 
-    const day1a_run_cmd = b.addRunArtifact(day_1a_exe);
-    day1a_step.dependOn(&day1a_run_cmd.step);
-    const day1b_run_cmd = b.addRunArtifact(day_1b_exe);
-    day1b_step.dependOn(&day1b_run_cmd.step);
-    const day2a_run_cmd = b.addRunArtifact(day_2a_exe);
-    day2a_step.dependOn(&day2a_run_cmd.step);
-    const day2b_run_cmd = b.addRunArtifact(day_2b_exe);
-    day2b_step.dependOn(&day2b_run_cmd.step);
+            // 2. Wire into `zig build run-<stem>` (e.g., `zig build run-1a`)
+            const exe = b.addExecutable(.{
+                .name = stem,
+                .root_module = day_mod,
+            });
+            const run_cmd = b.addRunArtifact(exe);
 
-    day1a_run_cmd.step.dependOn(b.getInstallStep());
-    day1b_run_cmd.step.dependOn(b.getInstallStep());
-    day2a_run_cmd.step.dependOn(b.getInstallStep());
-    day2b_run_cmd.step.dependOn(b.getInstallStep());
+            const step_name = b.allocator.print("run-{s}", .{stem}) catch @panic("OOM");
+            const step_desc = b.allocator.print("Run day {s}", .{stem}) catch @panic("OOM");
+            const run_step = b.step(step_name, step_desc);
+            run_step.dependOn(&run_cmd.step);
+        }
+    }
+}
 
-    day1a_run_cmd.addPassthruArgs();
-    day1b_run_cmd.addPassthruArgs();
-    day2a_run_cmd.addPassthruArgs();
-    day2b_run_cmd.addPassthruArgs();
+fn isDayFile(name: []const u8) bool {
+    if (!std.mem.endsWith(u8, name, ".zig")) return false;
+    const stem = name[0 .. name.len - 4];
+    if (stem.len < 2) return false;
 
-    const mod_tests = b.addTest(.{
-        .root_module = aoc_mod,
-    });
+    const last = stem[stem.len - 1];
+    if (last != 'a' and last != 'b') return false;
 
-    const run_mod_tests = b.addRunArtifact(mod_tests);
-
-    const day1a_exe_tests = b.addTest(.{
-        .root_module = day_1a_exe.root_module,
-    });
-    const day1b_exe_tests = b.addTest(.{
-        .root_module = day_1b_exe.root_module,
-    });
-    const day2a_exe_tests = b.addTest(.{
-        .root_module = day_2a_exe.root_module,
-    });
-    const day2b_exe_tests = b.addTest(.{
-        .root_module = day_2b_exe.root_module,
-    });
-
-    const run_1a_tests = b.addRunArtifact(day1a_exe_tests);
-    const run_1b_tests = b.addRunArtifact(day1b_exe_tests);
-    const run_2a_tests = b.addRunArtifact(day2a_exe_tests);
-    const run_2b_tests = b.addRunArtifact(day2b_exe_tests);
-
-    const test_step = b.step("test", "Run tests");
-    test_step.dependOn(&run_mod_tests.step);
-    test_step.dependOn(&run_1a_tests.step);
-    test_step.dependOn(&run_1b_tests.step);
-    test_step.dependOn(&run_2a_tests.step);
-    test_step.dependOn(&run_2b_tests.step);
+    for (stem[0 .. stem.len - 1]) |c| {
+        if (!std.ascii.isDigit(c)) return false;
+    }
+    return true;
 }
