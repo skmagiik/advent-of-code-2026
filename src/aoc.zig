@@ -1,14 +1,42 @@
 const std = @import("std");
 const Io = std.Io;
 
-pub fn readLines(file_path: []const u8, arena: std.mem.Allocator, io: std.Io) ![]u8 {
+pub fn readLines(file_path: []const u8, alloc: std.mem.Allocator, io: std.Io) !std.ArrayList([]u8) {
+    const max_bytes = 4 * 1024 * 1024; // 4 MiB
+    const raw = try std.Io.Dir.cwd().readFileAlloc(io, file_path, alloc, .limited(max_bytes));
+    defer alloc.free(raw);
+
+    const trimmed = std.mem.trimEnd(u8, raw, "\r\n");
+
+    var lines: std.ArrayList([]u8) = .empty;
+    errdefer {
+        for (lines.items) |line| alloc.free(line);
+        lines.deinit(alloc);
+    }
+
+    var it = std.mem.splitScalar(u8, trimmed, '\n');
+    while (it.next()) |line| {
+        const clean = std.mem.trimEnd(u8, line, "\r");
+        try lines.append(alloc, try alloc.dupe(u8, clean));
+    }
+    return lines;
+}
+
+pub fn deinitLines(lines: *std.ArrayList([]u8), alloc: std.mem.Allocator) void {
+    for (lines.items) |line| {
+        alloc.free(line);
+    }
+    lines.deinit(alloc);
+}
+
+pub fn readAll(file_path: []const u8, alloc: std.mem.Allocator, io: std.Io) ![]u8 {
     var input_file = try std.Io.Dir.cwd().openFile(io, file_path, .{ .mode = .read_only });
     defer input_file.close(io);
 
     var input_read_buf: [1024]u8 = undefined;
     var input_reader = input_file.reader(io, &input_read_buf);
     const reader = &input_reader.interface;
-    return reader.readAllocAll(arena, 1024);
+    return reader.readAllocAll(alloc, 1024);
 }
 
 pub fn readLinesAsInt(file_path: []const u8, int_type: type, list: *std.ArrayList(int_type), alloc: std.mem.Allocator, io: std.Io) !void {
