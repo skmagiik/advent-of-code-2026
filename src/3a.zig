@@ -14,7 +14,6 @@ pub fn main(init: std.process.Init) !void {
     try stdout_writer.print("Day 3 Part A\n", .{});
     try stdout_writer.flush();
 
-    std.debug.print("\nTest case 3-1\n", .{});
     const file_path = "test-cases/3";
     var lines = try aoc.readLines(file_path, arena, io);
     defer aoc.deinitLines(&lines, arena);
@@ -92,22 +91,22 @@ fn solve(allocator: std.mem.Allocator, input: std.ArrayList([]u8)) !usize {
 
     for (0..grid.rows - 1) |row| {
         for (0..grid.cols - 1) |col| {
-            const c = grid.get(row, col);
+            //const c = grid.get(row, col);
             //std.debug.print("Checking {c} @ {}, {}: ", .{ c, row, col });
             const squares: usize = grid.checkForSquaresAt(row, col);
             if (squares > 0) {
-                std.debug.print("{d}", .{squares});
+                //std.debug.print("{d}", .{squares});
                 total_squares += squares;
-            } else {
-                std.debug.print("{c}", .{c});
+                // } else {
+                //     std.debug.print("{c}", .{c});
             }
         }
-        std.debug.print("{c}\n", .{grid.get(row, grid.cols - 1)});
+        //std.debug.print("{c}\n", .{grid.get(row, grid.cols - 1)});
     }
-    for (0..grid.cols) |col| {
-        std.debug.print("{c}", .{grid.get(grid.rows - 1, col)});
-    }
-    std.debug.print("\n", .{});
+    // for (0..grid.cols) |col| {
+    //     std.debug.print("{c}", .{grid.get(grid.rows - 1, col)});
+    // }
+    // std.debug.print("\n", .{});
     return total_squares;
 }
 
@@ -118,25 +117,21 @@ test "single_square" {
 
     const io = std.testing.io;
 
-    std.debug.print("\nTest case 3-1\n", .{});
     var file_path = "test-cases/3-1";
     var lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(1, try solve(gpa, lines));
     aoc.deinitLines(&lines, gpa);
 
-    std.debug.print("\nTest case 3-2\n", .{});
     file_path = "test-cases/3-2";
     lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(1, try solve(gpa, lines));
     aoc.deinitLines(&lines, gpa);
 
-    std.debug.print("\nTest case 3-3\n", .{});
     file_path = "test-cases/3-3";
     lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(1, try solve(gpa, lines));
     aoc.deinitLines(&lines, gpa);
 
-    std.debug.print("\nTest case 3-4\n", .{});
     file_path = "test-cases/3-4";
     lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(1, try solve(gpa, lines));
@@ -150,25 +145,21 @@ test "two_squares" {
 
     const io = std.testing.io;
 
-    std.debug.print("\nTest case 3-5\n", .{});
     var file_path = "test-cases/3-5";
     var lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(2, try solve(gpa, lines));
     aoc.deinitLines(&lines, gpa);
 
-    std.debug.print("\nTest case 3-6\n", .{});
     file_path = "test-cases/3-6";
     lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(2, try solve(gpa, lines));
     aoc.deinitLines(&lines, gpa);
 
-    std.debug.print("\nTest case 3-7\n", .{});
     file_path = "test-cases/3-7";
     lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(2, try solve(gpa, lines));
     aoc.deinitLines(&lines, gpa);
 
-    std.debug.print("\nTest case 3-8\n", .{});
     file_path = "test-cases/3-8";
     lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(2, try solve(gpa, lines));
@@ -182,13 +173,11 @@ test "large_cases" {
 
     const io = std.testing.io;
 
-    std.debug.print("\nTest case 3-9\n", .{});
     const file_path = "test-cases/3-9";
     var lines = try aoc.readLines(file_path, gpa, io);
     try std.testing.expectEqual(5, try solve(gpa, lines));
     aoc.deinitLines(&lines, gpa);
 
-    std.debug.print("\nTest case 3-10\n", .{});
     const file_path_10 = "test-cases/3-10";
     lines = try aoc.readLines(file_path_10, gpa, io);
     try std.testing.expectEqual(30, try solve(gpa, lines));
